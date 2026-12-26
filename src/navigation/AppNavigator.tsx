@@ -1,0 +1,88 @@
+import React from 'react';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {Folder, Home, Settings, Wrench} from 'lucide-react-native';
+import {useAppTheme} from '../hooks/useAppTheme';
+import type {MainTabParamList, RootStackParamList} from './types';
+import {HomeScreen} from '../screens/HomeScreen';
+import {FilesScreen} from '../screens/FilesScreen';
+import {ToolsScreen} from '../screens/ToolsScreen';
+import {SettingsScreen} from '../screens/SettingsScreen';
+import {ReaderScreen} from '../screens/ReaderScreen';
+import {VaultScreen} from '../screens/VaultScreen';
+import {FormatRegistryScreen} from '../screens/FormatRegistryScreen';
+import {ToolRunnerScreen} from '../screens/ToolRunnerScreen';
+
+const Tab = createBottomTabNavigator<MainTabParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function MainTabs(): React.JSX.Element {
+  const theme = useAppTheme();
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: theme.colors.tabBarBg,
+          borderTopColor: theme.colors.border,
+          height: 62,
+          paddingBottom: 8,
+          paddingTop: 6,
+        },
+        tabBarActiveTintColor: theme.colors.tabBarActive,
+        tabBarInactiveTintColor: theme.colors.tabBarInactive,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+        },
+      }}>
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({color, size}) => <Home size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Files"
+        component={FilesScreen}
+        options={{
+          tabBarLabel: 'Files',
+          tabBarIcon: ({color, size}) => <Folder size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Tools"
+        component={ToolsScreen}
+        options={{
+          tabBarLabel: 'Tools',
+          tabBarIcon: ({color, size}) => <Wrench size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({color, size}) => (
+            <Settings size={size} color={color} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+export function AppNavigator(): React.JSX.Element {
+  return (
+    <Stack.Navigator screenOptions={{headerShown: false}}>
+      <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen name="Reader" component={ReaderScreen} />
+      <Stack.Screen name="Vault" component={VaultScreen} />
+      <Stack.Screen name="FormatRegistry" component={FormatRegistryScreen} />
+      <Stack.Screen name="ToolRunner" component={ToolRunnerScreen} />
+    </Stack.Navigator>
+  );
+}

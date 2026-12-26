@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>unfold. — Every document. One app. Zero ads.</title>
+  <style>
+    :root {
+      --bg: #101114;
+      --surface: #181a1f;
+      --surface-2: #1f2127;
+      --text: #f5f5f0;
+      --muted: #a1a4ae;
+      --mint: #b7ffeb;
+      --border: #2a2c32;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 28px;
+      margin-bottom: 32px;
+    }
+    .brand {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .brand span { color: var(--mint); }
+    .tagline {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .download-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 28px;
+    }
+    .download-card h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    .download-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--mint);
+      color: #101114;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .checksums {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .tile h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--mint);
+    }
+    .tile p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 14px;
+    }
+    .links a {
+      color: var(--mint);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1 class="brand">unfold<span>.</span></h1>
+      <p class="tagline">Every document. One app. Zero ads. 100% offline.</p>
+    </header>
+
+    <section class="download-card">
+      <h2>Download for Android (v1.0.0)</h2>
+      <p>
+        Requires Android 7.0 (API 24) or higher. Zero ads, zero accounts, zero tracking, and no INTERNET permission in release builds.
+      </p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="./downloads/unfold-v1.0.0-arm64.apk" download>
+          Download APK (ARM64 · 26.1 MB · Recommended)
+        </a>
+        <a class="btn btn-secondary" href="./downloads/unfold-v1.0.0-universal.apk" download>
+          Download Universal APK (All Devices · 66.8 MB)
+        </a>
+      </div>
+      <div class="checksums">
+        <div><strong>unfold-v1.0.0-arm64.apk</strong> SHA-256: 504D09902763B077FC0EC85447A0C55C31F6FBE175A34E12E8B025616CE9F106</div>
+        <div style="margin-top:6px;"><strong>unfold-v1.0.0-universal.apk</strong> SHA-256: 66E5C7111C5962DAB87B5F9B7FFD755DBCF38D56590F58939AA4A0EDFEDF6FF0</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="tile">
+        <h3>Universal Viewer</h3>
+        <p>PDF (with passwords, search, bookmarks, annotations), DOCX/RTF/ODT, XLSX/CSV/ODS, PPTX/ODP, EPUB/FB2/MOBI, images, source code, and ZIP/TAR/GZ archives.</p>
+      </div>
+      <div class="tile">
+        <h3>Offline Document Tools</h3>
+        <p>Merge, split, compress, rotate, reorder, watermark, password-protect/unlock PDFs, image-to-PDF, perspective scan, and on-device OCR.</p>
+      </div>
+      <div class="tile">
+        <h3>Security &amp; Vault</h3>
+        <p>ZIP-bomb &amp; XXE guards, script-stripped HTML/SVG viewing, and an AES-256-GCM Encrypted Vault with PIN &amp; biometrics.</p>
+      </div>
+    </section>
+
+    <nav class="links">
+      <a href="./COMPATIBILITY_MATRIX.md">Compatibility Matrix</a>
+      <a href="./SECURITY.md">Security Architecture</a>
+      <a href="./PRIVACY_POLICY.md">Privacy Policy</a>
+      <a href="./ACCESSIBILITY_AUDIT.md">Accessibility Audit</a>
+      <a href="https://github.com/Piyushambhore/universal-pdf">Source on GitHub</a>
+    </nav>
+  </main>
+</body>
+</html>

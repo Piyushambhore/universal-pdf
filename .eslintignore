@@ -1,0 +1,5 @@
+android/app/src/main/assets/pdfjs/
+ios/Unfold/pdfjs/
+android/build/
+android/app/build/
+node_modules/

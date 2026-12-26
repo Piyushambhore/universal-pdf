@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Metro dev server connection permitted in debug builds only -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
