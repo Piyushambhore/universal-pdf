@@ -3,6 +3,9 @@ name: Deploy Download Page
 on:
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,13 +24,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v7
+      - name: Check local download and document links
+        working-directory: docs
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Links(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  href = dict(attrs).get("href", "")
+                  if href.startswith("./") and not Path(href).is_file():
+                      raise SystemExit(f"Missing file: {href}")
+
+          Links().feed(Path("index.html").read_text(encoding="utf-8"))
+          PY
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
