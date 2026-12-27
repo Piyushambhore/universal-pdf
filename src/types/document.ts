@@ -137,7 +137,7 @@ export interface DetectionResult {
 }
 
 export type ReadingThemeMode = 'light' | 'dark' | 'sepia';
-export type PdfScrollMode = 'vertical' | 'horizontal';
+export type PdfScrollMode = 'vertical' | 'horizontal' | 'single';
 
 export interface DocumentRecord {
   id: string;
@@ -160,6 +160,30 @@ export interface DocumentRecord {
   importedAt: number;
   lastOpenedAt: number | null;
   updatedAt: number;
+  deletedAt?: number | null;
+  tags?: string[];
+}
+
+export interface DocumentVersionRecord {
+  id: string;
+  documentId: string;
+  snapshotPath: string;
+  label: string;
+  sizeBytes: number;
+  createdAt: number;
+}
+
+export interface DocumentNoteRecord {
+  documentId: string;
+  content: string;
+  updatedAt: number;
+}
+
+export interface SavedSignatureRecord {
+  id: string;
+  label: string;
+  strokesJson: string;
+  createdAt: number;
 }
 
 export interface BookmarkRecord {

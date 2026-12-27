@@ -42,6 +42,11 @@ interface UnfoldNativeInterface {
     outPath: string,
     normalizedCorners: number[],
   ): Promise<string>;
+  enhanceScannedImage(
+    sourcePath: string,
+    outPath: string,
+    mode: 'auto' | 'shadow_remove' | 'bw' | 'whiteboard',
+  ): Promise<string>;
   recognizeTextFromImage(
     imagePath: string,
     language: 'en' | 'hi' | 'mr',
@@ -144,6 +149,17 @@ export const unfoldNative = {
       outPath,
       normalizedCorners,
     );
+  },
+
+  async enhanceScannedImage(
+    sourcePath: string,
+    outPath: string,
+    mode: 'auto' | 'shadow_remove' | 'bw' | 'whiteboard',
+  ): Promise<string> {
+    if (!NativeMod?.enhanceScannedImage) {
+      return sourcePath;
+    }
+    return NativeMod.enhanceScannedImage(sourcePath, outPath, mode);
   },
 
   async recognizeTextFromImage(

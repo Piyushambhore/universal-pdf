@@ -102,7 +102,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['csv', 'tsv', 'json', 'txt'],
+    convertibleTo: ['csv', 'tsv', 'json', 'txt', 'pdf'],
     engineId: 'spreadsheet-engine',
     limitationNote: 'External data connections are disabled offline.',
   },
@@ -117,7 +117,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['csv', 'tsv', 'json', 'txt'],
+    convertibleTo: ['csv', 'tsv', 'json', 'txt', 'pdf'],
     engineId: 'spreadsheet-engine',
     limitationNote: 'VBA macros and external connections are strictly disabled.',
   },
@@ -180,7 +180,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['txt'],
+    convertibleTo: ['pdf', 'txt'],
     engineId: 'presentation-engine',
     limitationNote:
       'Renders slide text, shapes, tables, embedded images, and speaker notes. Slide transitions and animations are omitted.',
@@ -198,7 +198,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['txt'],
+    convertibleTo: ['pdf', 'txt'],
     engineId: 'presentation-engine',
     limitationNote:
       'Renders slide text, shapes, tables, embedded images, and speaker notes. Slide transitions and animations are omitted.',
@@ -262,7 +262,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['csv', 'tsv', 'json', 'txt'],
+    convertibleTo: ['csv', 'tsv', 'json', 'txt', 'pdf'],
     engineId: 'opendocument-engine',
   },
   odp: {
@@ -276,7 +276,7 @@ export const FORMAT_CAPABILITIES: Record<FormatId, FormatCapability> = {
     supportsAnnotations: false,
     supportsSearch: true,
     supportsConversion: true,
-    convertibleTo: ['txt'],
+    convertibleTo: ['pdf', 'txt'],
     engineId: 'opendocument-engine',
     limitationNote:
       'Renders slide pages, headings, text frames, and embedded images; transitions and complex vector effects are omitted.',

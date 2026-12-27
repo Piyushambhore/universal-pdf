@@ -16,6 +16,19 @@ import {ToolRunnerScreen} from '../screens/ToolRunnerScreen';
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+function HomeIcon({color, size}: {color: string; size: number}) {
+  return <Home size={size} color={color} />;
+}
+function FilesIcon({color, size}: {color: string; size: number}) {
+  return <Folder size={size} color={color} />;
+}
+function ToolsIcon({color, size}: {color: string; size: number}) {
+  return <Wrench size={size} color={color} />;
+}
+function SettingsIcon({color, size}: {color: string; size: number}) {
+  return <Settings size={size} color={color} />;
+}
+
 function MainTabs(): React.JSX.Element {
   const theme = useAppTheme();
 
@@ -42,7 +55,7 @@ function MainTabs(): React.JSX.Element {
         component={HomeScreen}
         options={{
           tabBarLabel: 'Home',
-          tabBarIcon: ({color, size}) => <Home size={size} color={color} />,
+          tabBarIcon: HomeIcon,
         }}
       />
       <Tab.Screen
@@ -50,7 +63,7 @@ function MainTabs(): React.JSX.Element {
         component={FilesScreen}
         options={{
           tabBarLabel: 'Files',
-          tabBarIcon: ({color, size}) => <Folder size={size} color={color} />,
+          tabBarIcon: FilesIcon,
         }}
       />
       <Tab.Screen
@@ -58,7 +71,7 @@ function MainTabs(): React.JSX.Element {
         component={ToolsScreen}
         options={{
           tabBarLabel: 'Tools',
-          tabBarIcon: ({color, size}) => <Wrench size={size} color={color} />,
+          tabBarIcon: ToolsIcon,
         }}
       />
       <Tab.Screen
@@ -66,9 +79,7 @@ function MainTabs(): React.JSX.Element {
         component={SettingsScreen}
         options={{
           tabBarLabel: 'Settings',
-          tabBarIcon: ({color, size}) => (
-            <Settings size={size} color={color} />
-          ),
+          tabBarIcon: SettingsIcon,
         }}
       />
     </Tab.Navigator>

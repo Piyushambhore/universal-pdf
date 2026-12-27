@@ -18,13 +18,16 @@ import {
   CheckSquare,
   Copy,
   Download,
+  Edit3,
   FileSearch,
   FolderPlus,
+  History,
   LayoutGrid,
   List as ListIcon,
   Lock,
   Plus,
   Share2,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react-native';
@@ -53,6 +56,12 @@ import { DocumentRow } from '../components/DocumentRow';
 import { EmptyState } from '../components/EmptyState';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ActionButton } from '../components/ActionButton';
+import {
+  BulkRenameModal,
+  RecycleBinModal,
+  TagsModal,
+  VersionHistoryModal,
+} from '../components/FileV2Modals';
 import { FormatBadge } from '../components/FormatBadge';
 import type { DocumentCategory, DocumentRecord } from '../types/document';
 
@@ -91,7 +100,33 @@ export function FilesScreen(): React.JSX.Element {
   const toggleFavourite = useAppStore(s => s.toggleFavourite);
   const renameDocument = useAppStore(s => s.renameDocument);
   const createCollection = useAppStore(s => s.createCollection);
+  const trashDocuments = useAppStore(s => s.trashDocuments);
+  const softDeleteDocument = useAppStore(s => s.softDeleteDocument);
   const hydrate = useAppStore(s => s.hydrate);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [versionDoc, setVersionDoc] = useState<DocumentRecord | null>(null);
+  const [tagsDoc, setTagsDoc] = useState<DocumentRecord | null>(null);
+  const [bulkRenameOpen, setBulkRenameOpen] = useState(false);
+
+  const handleBatchTrash = () => {
+    if (selectedIds.length === 0) return;
+    selectedIds.forEach(id => softDeleteDocument(id));
+    setSelectedIds([]);
+    setSelectionMode(false);
+  };
+
+  const handleBulkRename = (prefix: string) => {
+    selectedIds.forEach((id, idx) => {
+      const target = documents.find(d => d.id === id);
+      if (!target) return;
+      const extMatch = target.name.match(/(\.[^.]+)$/);
+      const ext = extMatch ? extMatch[1] : '';
+      renameDocument(id, `${prefix}_${idx + 1}${ext}`);
+    });
+    setBulkRenameOpen(false);
+    setSelectedIds([]);
+    setSelectionMode(false);
+  };
 
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -402,6 +437,22 @@ export function FilesScreen(): React.JSX.Element {
               </Pressable>
             );
           })}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open Recycle Bin (${trashDocuments.length})`}
+            onPress={() => setTrashOpen(true)}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.filterText, { color: theme.colors.danger }]}>
+              Trash ({trashDocuments.length})
+            </Text>
+          </Pressable>
         </ScrollView>
       </View>
 
@@ -418,17 +469,40 @@ export function FilesScreen(): React.JSX.Element {
           <Text style={[styles.selCount, { color: theme.colors.text }]}>
             {selectedIds.length} selected
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Delete selected documents"
-            onPress={handleBatchDelete}
-            style={styles.batchBtn}
-          >
-            <Trash2 size={17} color={theme.colors.danger} />
-            <Text style={{ color: theme.colors.danger, fontWeight: '600' }}>
-              Delete
-            </Text>
-          </Pressable>
+          <View style={styles.searchRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Bulk rename selected documents"
+              onPress={() => setBulkRenameOpen(true)}
+              style={styles.batchBtn}
+            >
+              <Edit3 size={16} color={theme.colors.accentText} />
+              <Text style={{ color: theme.colors.accentText, fontWeight: '600' }}>
+                Rename
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Move selected documents to Recycle Bin"
+              onPress={handleBatchTrash}
+              style={styles.batchBtn}
+            >
+              <Trash2 size={16} color={theme.colors.danger} />
+              <Text style={{ color: theme.colors.danger, fontWeight: '600' }}>
+                Trash
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Erase selected documents permanently"
+              onPress={handleBatchDelete}
+              style={styles.batchBtn}
+            >
+              <Text style={{ color: theme.colors.textSecondary, fontWeight: '600' }}>
+                Erase
+              </Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -664,6 +738,38 @@ export function FilesScreen(): React.JSX.Element {
                 <Pressable
                   style={styles.actionItem}
                   onPress={() => {
+                    const target = actionDoc;
+                    setActionDoc(null);
+                    setTagsDoc(target);
+                  }}
+                >
+                  <Tag size={17} color={theme.colors.text} />
+                  <Text
+                    style={[styles.actionLabel, { color: theme.colors.text }]}
+                  >
+                    Tags ({actionDoc.tags?.length ?? 0})
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.actionItem}
+                  onPress={() => {
+                    const target = actionDoc;
+                    setActionDoc(null);
+                    setVersionDoc(target);
+                  }}
+                >
+                  <History size={17} color={theme.colors.text} />
+                  <Text
+                    style={[styles.actionLabel, { color: theme.colors.text }]}
+                  >
+                    Version History & Snapshots
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.actionItem}
+                  onPress={() => {
                     const name = `Collection ${collections.length + 1}`;
                     createCollection(name);
                     Alert.alert('Collection Created', `Created "${name}".`);
@@ -682,20 +788,10 @@ export function FilesScreen(): React.JSX.Element {
                   onPress={() => {
                     const target = actionDoc;
                     setActionDoc(null);
+                    softDeleteDocument(target.id);
                     Alert.alert(
-                      'Delete Document',
-                      `Delete "${target.name}"? This cannot be undone.`,
-                      [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Delete',
-                          style: 'destructive',
-                          onPress: async () => {
-                            await deleteDocumentAndFile(target);
-                            hydrate();
-                          },
-                        },
-                      ],
+                      'Moved to Recycle Bin',
+                      `"${target.name}" was moved to Trash. You can restore or permanently delete it anytime.`,
                     );
                   }}
                 >
@@ -703,7 +799,7 @@ export function FilesScreen(): React.JSX.Element {
                   <Text
                     style={[styles.actionLabel, { color: theme.colors.danger }]}
                   >
-                    Delete
+                    Move to Recycle Bin
                   </Text>
                 </Pressable>
               </View>
@@ -766,6 +862,22 @@ export function FilesScreen(): React.JSX.Element {
           </View>
         </View>
       </Modal>
+
+      <RecycleBinModal
+        visible={trashOpen}
+        onClose={() => setTrashOpen(false)}
+      />
+      <VersionHistoryModal
+        document={versionDoc}
+        onClose={() => setVersionDoc(null)}
+      />
+      <TagsModal document={tagsDoc} onClose={() => setTagsDoc(null)} />
+      <BulkRenameModal
+        visible={bulkRenameOpen}
+        count={selectedIds.length}
+        onCancel={() => setBulkRenameOpen(false)}
+        onConfirm={handleBulkRename}
+      />
     </View>
   );
 }

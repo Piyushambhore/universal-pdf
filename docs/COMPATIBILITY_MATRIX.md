@@ -28,17 +28,17 @@ Recorded directly from `src/document-engine/registry/formatRegistry.ts`:
 
 | Category | Format | Support Level | Search | Password | Conversion / Export | Honest Limitations |
 | --- | --- | --- | --- | --- | --- | --- |
-| **PDF** | `PDF` | **Full** | Yes | Yes | TXT, PNG | Encrypted PDFs >40 MB cannot open in low-RAM native fallback mode |
-| **Word** | `DOCX`, `DOCM` | **Full** | Yes | No | TXT, HTML, PDF | Macros in `.docm` are disabled & never executed |
+| **PDF** | `PDF` | **Full** | Yes | Yes | TXT, PNG | Vertical, horizontal, and single-page modes; AcroForm fill, flatten, text overlay, repair, permanent redaction; optional Low-RAM 8 MB paged fallback |
+| **Word** | `DOCX`, `DOCM` | **Full** | Yes | No | DOCX, TXT, HTML, PDF | Create from templates & edit blocks (Undo/Redo), preserving alignment, colors, highlights, tables, headers/footers, page breaks, and hyperlinks; macros in `.docm` disabled |
 | **Word** | `RTF` | **Partial** | Yes | No | TXT, HTML, PDF | Embedded binary OLE objects omitted |
 | **Word** | `DOC` | **Partial** | Yes | No | TXT | OLE2 text-stream extraction; complex binary styles omitted |
-| **Excel** | `XLSX`, `XLSM` | **Full** | Yes | No | CSV, TSV, JSON, TXT | Macros & external data connections strictly disabled |
-| **Excel** | `CSV`, `TSV` | **Full** | Yes | No | CSV, TSV, JSON, TXT, PDF | Streaming virtualized grid |
+| **Excel** | `XLSX`, `XLSM` | **Full** | Yes | No | XLSX, CSV, TSV, JSON, TXT, PDF | Create/edit sheets with sandboxed formulas (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF`, arithmetic, ranges), styles, merged cells, sorting, and inline bar charts; macros disabled |
+| **Excel** | `CSV`, `TSV` | **Full** | Yes | No | CSV, TSV, JSON, TXT, PDF | Streaming virtualized grid with cell editing |
 | **Excel** | `XLS` | **Partial** | Yes | No | CSV, TXT | Legacy OLE2 string extraction; binary formulas omitted |
-| **PowerPoint** | `PPTX`, `PPSX` | **Full** | Yes | No | TXT | Renders text, shapes, images, speaker notes; animations omitted |
+| **PowerPoint** | `PPTX`, `PPSX` | **Full** | Yes | No | PPTX, PDF, TXT | Create, edit, add/reorder slides with positioned canvas (shapes, fills, alignment, images, tables) + speaker notes; animations omitted |
 | **PowerPoint** | `PPT`, `PPS` | **Text-only** | Yes | No | TXT | Legacy binary text extraction only |
-| **OpenDocument** | `ODT`, `ODS` | **Full** | Yes | No | TXT/HTML/PDF, CSV/TSV/JSON | Standard XML content & tables |
-| **OpenDocument** | `ODP` | **Partial** | Yes | No | TXT | Slide text & notes; transitions omitted |
+| **OpenDocument** | `ODT`, `ODS` | **Full** | Yes | No | TXT/HTML/PDF, CSV/TSV/JSON/PDF | Standard XML content, tables & PDF export |
+| **OpenDocument** | `ODP` | **Partial** | Yes | No | PDF, TXT | Slide text & notes; transitions omitted |
 | **Apple iWork** | `PAGES`, `NUMBERS`, `KEY` | **Partial** | No | No | — | Displays embedded QuickLook `Preview.pdf` / thumbnails when saved in bundle; raw `.iwa` protobuf without previews cannot be decoded |
 | **Text & Web** | `TXT`, `MD`, `HTML`, `HTM`, `XML`, `JSON`, `YAML`, `LOG` | **Full** | Yes | No | TXT, HTML, JSON/YAML, PDF | HTML strips scripts, event handlers & external URLs |
 | **E-books** | `EPUB`, `FB2` | **Full** | Yes | No | TXT, HTML | DRM-encrypted EPUBs unsupported |

@@ -1,8 +1,8 @@
-# unfold. — Universal Offline Document Viewer
+# unfold. — V2.0 Complete Offline Document Workspace
 
 **Every document. One app. Zero ads.**
 
-unfold is a lightweight, ad-free, offline-first document viewer and toolkit built with React Native (`0.89.1`) and TypeScript (`strict: true`).
+unfold is a lightweight, ad-free, offline-first universal document workspace built with React Native (`0.89.1`) and TypeScript (`strict: true`). Create, view, edit, sign, scan, redact, organize, and convert documents on-device without subscriptions or accounts.
 
 ---
 

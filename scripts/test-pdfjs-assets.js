@@ -1,8 +1,11 @@
+/* eslint-env node */
+/* global AbortSignal, atob, btoa, crypto, DOMException, MessageChannel, structuredClone, TextEncoder, TextDecoder, ReadableStream, Response, performance */
 // Run the shipped classic scripts without Node module globals, like the offline viewer.
 const { PDFDocument } = require('@cantoo/pdf-lib');
 const assert = require('node:assert/strict');
-const vm = require('node:vm'),
-  fs = require('node:fs');
+const vm = require('node:vm');
+const fs = require('node:fs');
+
 const c = vm.createContext({
   console,
   AbortSignal,
@@ -36,7 +39,7 @@ const c = vm.createContext({
 c.window = c;
 c.self = c;
 (async () => {
-  for (const f of ['pdf.worker', 'pdf'])
+  for (const f of ['pdf.worker', 'pdf']) {
     vm.runInContext(
       fs.readFileSync(
         'android/app/src/main/assets/pdfjs/' + f + '.legacy.js',
@@ -44,6 +47,7 @@ c.self = c;
       ),
       c,
     );
+  }
   const pdf = await PDFDocument.create();
   pdf.addPage().drawText('Offline viewer test');
   c.bytes = [...(await pdf.save())];

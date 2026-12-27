@@ -1,4 +1,3 @@
-import {Alert} from 'react-native';
 import {create} from 'zustand';
 import type {
   CollectionRecord,
@@ -16,6 +15,7 @@ export type SortDirection = 'asc' | 'desc';
 interface AppState {
   initialized: boolean;
   documents: DocumentRecord[];
+  trashDocuments: DocumentRecord[];
   vaultDocuments: DocumentRecord[];
   collections: CollectionRecord[];
   activeCategoryFilter: DocumentCategory | 'all' | 'favourites';
@@ -24,6 +24,12 @@ interface AppState {
   sortDirection: SortDirection;
   viewMode: 'list' | 'grid';
 
+  // Multitasking Workspace (Tabs & Compare)
+  openTabIds: string[];
+  recentlyClosedIds: string[];
+  activeTabId: string | null;
+  compareDocumentId: string | null;
+
   // Preferences
   themePreference: ThemePreference;
   highContrast: boolean;
@@ -31,6 +37,7 @@ interface AppState {
   pdfScrollMode: PdfScrollMode;
   reflowFontSize: number;
   keepScreenAwake: boolean;
+  lowMemoryMode: boolean;
 
   // Vault session state
   vaultUnlocked: boolean;
@@ -39,15 +46,21 @@ interface AppState {
   // Actions
   hydrate: () => void;
   upsertDocument: (doc: DocumentRecord) => void;
+  softDeleteDocument: (id: string) => void;
+  restoreDocument: (id: string) => void;
   removeDocument: (id: string) => void;
   toggleFavourite: (id: string) => void;
   renameDocument: (id: string, newName: string) => void;
+  setDocumentTags: (id: string, tags: string[]) => void;
   updateReadingProgress: (
     id: string,
     page: number,
     offset: number,
     pageCount?: number | null,
   ) => void;
+  openDocumentTab: (id: string) => void;
+  closeDocumentTab: (id: string) => void;
+  setCompareDocumentId: (id: string | null) => void;
   setCategoryFilter: (filter: DocumentCategory | 'all' | 'favourites') => void;
   setSearchQuery: (query: string) => void;
   setSort: (field: SortField, direction?: SortDirection) => void;
@@ -58,6 +71,7 @@ interface AppState {
   setPdfScrollMode: (mode: PdfScrollMode) => void;
   setReflowFontSize: (size: number) => void;
   setKeepScreenAwake: (enabled: boolean) => void;
+  setLowMemoryMode: (enabled: boolean) => void;
   createCollection: (name: string) => CollectionRecord;
   addDocumentToCollection: (collectionId: string, documentId: string) => void;
   setVaultUnlocked: (unlocked: boolean) => void;
@@ -68,6 +82,7 @@ interface AppState {
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
   documents: [],
+  trashDocuments: [],
   vaultDocuments: [],
   collections: [],
   activeCategoryFilter: 'all',
@@ -76,12 +91,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   sortDirection: 'desc',
   viewMode: 'list',
 
+  openTabIds: [],
+  recentlyClosedIds: [],
+  activeTabId: null,
+  compareDocumentId: null,
+
   themePreference: 'system',
   highContrast: false,
   readingTheme: 'light',
   pdfScrollMode: 'vertical',
   reflowFontSize: 16,
   keepScreenAwake: false,
+  lowMemoryMode: false,
 
   vaultUnlocked: false,
   vaultConfigured: false,
@@ -89,20 +110,32 @@ export const useAppStore = create<AppState>((set, get) => ({
   hydrate: () => {
     try {
       const docs = dbRepo.listDocuments(false);
+      const trash = dbRepo.listTrashDocuments();
       const vaultDocs = dbRepo.listVaultDocuments();
       const cols = dbRepo.listCollections();
       const prefs = loadPersistedPreferences();
       const vaultFlag = dbRepo.getPreference('vaultConfigured') === '1';
+      let savedTabs: string[] = [];
+      try {
+        const raw = dbRepo.getPreference('openTabIds');
+        if (raw) {
+          const docSet = new Set(docs.map(d => d.id));
+          savedTabs = (JSON.parse(raw) as string[]).filter(id => docSet.has(id));
+        }
+      } catch {
+        savedTabs = [];
+      }
       set({
         initialized: true,
         documents: docs,
+        trashDocuments: trash,
         vaultDocuments: vaultDocs,
         collections: cols,
         vaultConfigured: vaultFlag,
+        openTabIds: savedTabs,
         ...prefs,
       });
     } catch {
-      Alert.alert('Library unavailable', 'Unable to load saved documents. Reopen the app and check free space.');
       set({initialized: true});
     }
   },
@@ -111,16 +144,41 @@ export const useAppStore = create<AppState>((set, get) => ({
     dbRepo.upsertDocument(doc);
     set({
       documents: dbRepo.listDocuments(false),
+      trashDocuments: dbRepo.listTrashDocuments(),
       vaultDocuments: dbRepo.listVaultDocuments(),
+    });
+  },
+
+  softDeleteDocument: id => {
+    dbRepo.softDeleteDocument(id);
+    set(state => {
+      const nextTabs = state.openTabIds.filter(t => t !== id);
+      dbRepo.setPreference('openTabIds', JSON.stringify(nextTabs));
+      return {
+        documents: dbRepo.listDocuments(false),
+        trashDocuments: dbRepo.listTrashDocuments(),
+        openTabIds: nextTabs,
+        activeTabId: state.activeTabId === id ? nextTabs[0] ?? null : state.activeTabId,
+      };
+    });
+  },
+
+  restoreDocument: id => {
+    dbRepo.restoreDocument(id);
+    set({
+      documents: dbRepo.listDocuments(false),
+      trashDocuments: dbRepo.listTrashDocuments(),
     });
   },
 
   removeDocument: id => {
     dbRepo.deleteDocument(id);
-    set({
+    set(state => ({
       documents: dbRepo.listDocuments(false),
+      trashDocuments: dbRepo.listTrashDocuments(),
       vaultDocuments: dbRepo.listVaultDocuments(),
-    });
+      openTabIds: state.openTabIds.filter(t => t !== id),
+    }));
   },
 
   toggleFavourite: id => {
@@ -161,6 +219,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
+  setDocumentTags: (id, tags) => {
+    const existing = get().documents.find(d => d.id === id);
+    if (!existing) return;
+    const updated: DocumentRecord = {
+      ...existing,
+      tags,
+      updatedAt: Date.now(),
+    };
+    dbRepo.upsertDocument(updated);
+    set({documents: dbRepo.listDocuments(false)});
+  },
+
   updateReadingProgress: (id, page, offset, pageCount) => {
     dbRepo.updateReadingProgress(id, page, offset, pageCount);
     set({
@@ -168,6 +238,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       vaultDocuments: dbRepo.listVaultDocuments(),
     });
   },
+
+  openDocumentTab: id =>
+    set(state => {
+      const exists = state.openTabIds.includes(id);
+      const next = exists ? state.openTabIds : [...state.openTabIds, id].slice(-8);
+      dbRepo.setPreference('openTabIds', JSON.stringify(next));
+      return {
+        openTabIds: next,
+        activeTabId: id,
+        recentlyClosedIds: state.recentlyClosedIds.filter(x => x !== id),
+      };
+    }),
+
+  closeDocumentTab: id =>
+    set(state => {
+      const next = state.openTabIds.filter(x => x !== id);
+      dbRepo.setPreference('openTabIds', JSON.stringify(next));
+      return {
+        openTabIds: next,
+        recentlyClosedIds: [id, ...state.recentlyClosedIds.filter(x => x !== id)].slice(0, 10),
+        activeTabId: state.activeTabId === id ? next[0] ?? null : state.activeTabId,
+      };
+    }),
+
+  setCompareDocumentId: id => set({compareDocumentId: id}),
 
   setCategoryFilter: filter => set({activeCategoryFilter: filter}),
   setSearchQuery: query => set({searchQuery: query}),
@@ -206,6 +301,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setKeepScreenAwake: enabled => {
     dbRepo.setPreference('keepScreenAwake', enabled ? '1' : '0');
     set({keepScreenAwake: enabled});
+  },
+  setLowMemoryMode: enabled => {
+    dbRepo.setPreference('lowMemoryMode', enabled ? '1' : '0');
+    set({lowMemoryMode: enabled});
   },
 
   createCollection: name => {

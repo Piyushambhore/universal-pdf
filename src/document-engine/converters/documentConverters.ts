@@ -28,6 +28,11 @@ import {
   parseXpsBytes,
 } from '../renderers/structuredFormatsParser';
 import {sanitizeHtmlOrSvg} from '../security/fileSecurity';
+import {
+  presentationToPdfBytes,
+  wordDocToPdfBytes,
+  workbookToPdfBytes,
+} from './pdfTools';
 import type {DocumentRecord, FormatId} from '../../types/document';
 
 export async function extractDocumentText(doc: DocumentRecord): Promise<string> {
@@ -46,7 +51,13 @@ export async function extractDocumentText(doc: DocumentRecord): Promise<string> 
   if (fmt === 'doc' || fmt === 'xls' || fmt === 'ppt' || fmt === 'pps') {
     return parseLegacyOleTextBytes(bytes, fmt.toUpperCase()).plainText;
   }
-  if (fmt === 'xlsx' || fmt === 'xlsm' || fmt === 'ods' || fmt === 'csv' || fmt === 'tsv') {
+  if (
+    fmt === 'xlsx' ||
+    fmt === 'xlsm' ||
+    fmt === 'ods' ||
+    fmt === 'csv' ||
+    fmt === 'tsv'
+  ) {
     const wb =
       fmt === 'ods'
         ? parseOdsBytes(bytes)
@@ -150,7 +161,8 @@ export async function convertDocumentBytes(
     }
 
     if (targetFormat === 'json') {
-      const headers = first.rows[0]?.map((c, i) => c.value || `col_${i + 1}`) ?? [];
+      const headers =
+        first.rows[0]?.map((c, i) => c.value || `col_${i + 1}`) ?? [];
       const records = first.rows.slice(1).map(row => {
         const obj: Record<string, string> = {};
         headers.forEach((h, idx) => {
@@ -180,7 +192,8 @@ export async function convertDocumentBytes(
       .join('\n');
     return {
       bytes: new TextEncoder().encode(csvOut),
-      mimeType: targetFormat === 'tsv' ? 'text/tab-separated-values' : 'text/csv',
+      mimeType:
+        targetFormat === 'tsv' ? 'text/tab-separated-values' : 'text/csv',
       extension: targetFormat,
     };
   }
@@ -239,8 +252,65 @@ export async function convertDocumentBytes(
     };
   }
 
-  // Convert text-based / Word / Markdown -> PDF
+  // Structured Word, Excel, PowerPoint, or text -> PDF
   if (targetFormat === 'pdf') {
+    if (srcFmt === 'docx' || srcFmt === 'docm') {
+      const parsed = parseDocxBytes(srcBytes);
+      return {
+        bytes: await wordDocToPdfBytes(parsed, doc.name),
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+      };
+    }
+    if (srcFmt === 'odt') {
+      const parsed = parseOdtBytes(srcBytes);
+      return {
+        bytes: await wordDocToPdfBytes(parsed, doc.name),
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+      };
+    }
+    if (srcFmt === 'rtf') {
+      const parsed = parseRtfBytes(srcBytes);
+      return {
+        bytes: await wordDocToPdfBytes(parsed, doc.name),
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+      };
+    }
+    if (
+      srcFmt === 'xlsx' ||
+      srcFmt === 'xlsm' ||
+      srcFmt === 'ods' ||
+      srcFmt === 'csv' ||
+      srcFmt === 'tsv'
+    ) {
+      const wb =
+        srcFmt === 'ods'
+          ? parseOdsBytes(srcBytes)
+          : srcFmt === 'csv' || srcFmt === 'tsv'
+            ? parseCsvOrTsvText(
+                new TextDecoder('utf-8', {fatal: false}).decode(srcBytes),
+                srcFmt === 'tsv' ? '\t' : ',',
+                doc.name,
+              )
+            : parseXlsxBytes(srcBytes);
+      return {
+        bytes: await workbookToPdfBytes(wb, doc.name),
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+      };
+    }
+    if (srcFmt === 'pptx' || srcFmt === 'ppsx' || srcFmt === 'odp') {
+      const pres =
+        srcFmt === 'odp' ? parseOdpBytes(srcBytes) : parsePptxBytes(srcBytes);
+      return {
+        bytes: await presentationToPdfBytes(pres, doc.name),
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+      };
+    }
+
     const plain = await extractDocumentText(doc);
     const pdfBytes = await textToPdfFn(plain, doc.name);
     return {

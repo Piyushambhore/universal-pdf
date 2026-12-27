@@ -3,9 +3,12 @@ import type {
   AnnotationRecord,
   BookmarkRecord,
   CollectionRecord,
+  DocumentNoteRecord,
   DocumentRecord,
+  DocumentVersionRecord,
   PdfScrollMode,
   ReadingThemeMode,
+  SavedSignatureRecord,
 } from '../types/document';
 import type {ThemePreference} from '../design-system/theme';
 
@@ -21,6 +24,9 @@ export function getDatabase(): DB {
 }
 
 function initSchema(db: DB): void {
+  const versionRes = db.executeSync('PRAGMA user_version;');
+  const currentVersion = Number(versionRes.rows[0]?.user_version ?? 0);
+
   db.executeSync(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
@@ -45,7 +51,9 @@ function initSchema(db: DB): void {
       thumbnail_path TEXT,
       imported_at INTEGER NOT NULL,
       last_opened_at INTEGER,
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER,
+      tags_json TEXT NOT NULL DEFAULT '[]'
     );
 
     CREATE INDEX IF NOT EXISTS idx_documents_last_opened
@@ -105,14 +113,66 @@ function initSchema(db: DB): void {
     CREATE INDEX IF NOT EXISTS idx_annotations_doc_page
       ON annotations(document_id, page ASC);
 
+    CREATE TABLE IF NOT EXISTS document_versions (
+      id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL,
+      snapshot_path TEXT NOT NULL,
+      label TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS document_notes (
+      document_id TEXT PRIMARY KEY,
+      content TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS saved_signatures (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      strokes_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS preferences (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
   `);
+
+  if (currentVersion < 3) {
+    // Safely add V2 columns when upgrading from an existing V1 database
+    try {
+      db.executeSync('ALTER TABLE documents ADD COLUMN deleted_at INTEGER;');
+    } catch {
+      // Column already exists
+    }
+    try {
+      db.executeSync(
+        "ALTER TABLE documents ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]';",
+      );
+    } catch {
+      // Column already exists
+    }
+    db.executeSync(`
+      CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category);
+      PRAGMA user_version = 3;
+    `);
+  }
 }
 
 function mapDocumentRow(row: Record<string, unknown>): DocumentRecord {
+  let tags: string[] = [];
+  try {
+    if (row.tags_json) {
+      tags = JSON.parse(String(row.tags_json));
+    }
+  } catch {
+    tags = [];
+  }
   return {
     id: String(row.id),
     uri: String(row.uri),
@@ -136,6 +196,8 @@ function mapDocumentRow(row: Record<string, unknown>): DocumentRecord {
     lastOpenedAt:
       row.last_opened_at == null ? null : Number(row.last_opened_at),
     updatedAt: Number(row.updated_at),
+    deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
+    tags,
   };
 }
 
@@ -144,8 +206,16 @@ export const dbRepo = {
     const db = getDatabase();
     const res = db.executeSync(
       includeVault
-        ? 'SELECT * FROM documents ORDER BY COALESCE(last_opened_at, imported_at) DESC'
-        : 'SELECT * FROM documents WHERE is_in_vault = 0 ORDER BY COALESCE(last_opened_at, imported_at) DESC',
+        ? 'SELECT * FROM documents WHERE deleted_at IS NULL ORDER BY COALESCE(last_opened_at, imported_at) DESC'
+        : 'SELECT * FROM documents WHERE is_in_vault = 0 AND deleted_at IS NULL ORDER BY COALESCE(last_opened_at, imported_at) DESC',
+    );
+    return res.rows.map(mapDocumentRow);
+  },
+
+  listTrashDocuments(): DocumentRecord[] {
+    const db = getDatabase();
+    const res = db.executeSync(
+      'SELECT * FROM documents WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC',
     );
     return res.rows.map(mapDocumentRow);
   },
@@ -153,7 +223,7 @@ export const dbRepo = {
   listVaultDocuments(): DocumentRecord[] {
     const db = getDatabase();
     const res = db.executeSync(
-      'SELECT * FROM documents WHERE is_in_vault = 1 ORDER BY updated_at DESC',
+      'SELECT * FROM documents WHERE is_in_vault = 1 AND deleted_at IS NULL ORDER BY updated_at DESC',
     );
     return res.rows.map(mapDocumentRow);
   },
@@ -164,7 +234,7 @@ export const dbRepo = {
     }
     const db = getDatabase();
     const res = db.executeSync(
-      'SELECT * FROM documents WHERE sha256 = ? AND is_in_vault = 0 LIMIT 1',
+      'SELECT * FROM documents WHERE sha256 = ? AND is_in_vault = 0 AND deleted_at IS NULL LIMIT 1',
       [sha256],
     );
     if (res.rows.length === 0) {
@@ -179,8 +249,9 @@ export const dbRepo = {
       `INSERT INTO documents (
         id, uri, local_path, name, extension, format_id, category, mime_type,
         size_bytes, sha256, page_count, last_page, last_offset, is_favourite,
-        is_in_vault, folder_id, thumbnail_path, imported_at, last_opened_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        is_in_vault, folder_id, thumbnail_path, imported_at, last_opened_at, updated_at,
+        deleted_at, tags_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         uri = excluded.uri,
         local_path = excluded.local_path,
@@ -199,7 +270,9 @@ export const dbRepo = {
         folder_id = excluded.folder_id,
         thumbnail_path = excluded.thumbnail_path,
         last_opened_at = excluded.last_opened_at,
-        updated_at = excluded.updated_at`,
+        updated_at = excluded.updated_at,
+        deleted_at = excluded.deleted_at,
+        tags_json = excluded.tags_json`,
       [
         doc.id,
         doc.uri,
@@ -221,8 +294,23 @@ export const dbRepo = {
         doc.importedAt,
         doc.lastOpenedAt,
         doc.updatedAt,
+        doc.deletedAt ?? null,
+        JSON.stringify(doc.tags ?? []),
       ],
     );
+  },
+
+  softDeleteDocument(id: string): void {
+    const db = getDatabase();
+    db.executeSync('UPDATE documents SET deleted_at = ? WHERE id = ?', [
+      Date.now(),
+      id,
+    ]);
+  },
+
+  restoreDocument(id: string): void {
+    const db = getDatabase();
+    db.executeSync('UPDATE documents SET deleted_at = NULL WHERE id = ?', [id]);
   },
 
   deleteDocument(id: string): void {
@@ -338,6 +426,90 @@ export const dbRepo = {
     db.executeSync('DELETE FROM annotations WHERE id = ?', [id]);
   },
 
+  addVersionSnapshot(version: DocumentVersionRecord): void {
+    const db = getDatabase();
+    db.executeSync(
+      'INSERT INTO document_versions (id, document_id, snapshot_path, label, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        version.id,
+        version.documentId,
+        version.snapshotPath,
+        version.label,
+        version.sizeBytes,
+        version.createdAt,
+      ],
+    );
+  },
+
+  listVersions(documentId: string): DocumentVersionRecord[] {
+    const db = getDatabase();
+    const res = db.executeSync(
+      'SELECT * FROM document_versions WHERE document_id = ? ORDER BY created_at DESC LIMIT 20',
+      [documentId],
+    );
+    return res.rows.map(r => ({
+      id: String(r.id),
+      documentId: String(r.document_id),
+      snapshotPath: String(r.snapshot_path),
+      label: String(r.label),
+      sizeBytes: Number(r.size_bytes ?? 0),
+      createdAt: Number(r.created_at),
+    }));
+  },
+
+  getDocumentNote(documentId: string): DocumentNoteRecord | null {
+    const db = getDatabase();
+    const res = db.executeSync(
+      'SELECT * FROM document_notes WHERE document_id = ? LIMIT 1',
+      [documentId],
+    );
+    if (res.rows.length === 0) return null;
+    const r = res.rows[0];
+    return {
+      documentId: String(r.document_id),
+      content: String(r.content ?? ''),
+      updatedAt: Number(r.updated_at),
+    };
+  },
+
+  saveDocumentNote(note: DocumentNoteRecord): void {
+    const db = getDatabase();
+    db.executeSync(
+      `INSERT INTO document_notes (document_id, content, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(document_id) DO UPDATE SET
+         content = excluded.content,
+         updated_at = excluded.updated_at`,
+      [note.documentId, note.content, note.updatedAt],
+    );
+  },
+
+  saveReusableSignature(sig: SavedSignatureRecord): void {
+    const db = getDatabase();
+    db.executeSync(
+      'INSERT INTO saved_signatures (id, label, strokes_json, created_at) VALUES (?, ?, ?, ?)',
+      [sig.id, sig.label, sig.strokesJson, sig.createdAt],
+    );
+  },
+
+  listReusableSignatures(): SavedSignatureRecord[] {
+    const db = getDatabase();
+    const res = db.executeSync(
+      'SELECT * FROM saved_signatures ORDER BY created_at DESC LIMIT 10',
+    );
+    return res.rows.map(r => ({
+      id: String(r.id),
+      label: String(r.label),
+      strokesJson: String(r.strokes_json),
+      createdAt: Number(r.created_at),
+    }));
+  },
+
+  deleteReusableSignature(id: string): void {
+    const db = getDatabase();
+    db.executeSync('DELETE FROM saved_signatures WHERE id = ?', [id]);
+  },
+
   listCollections(): CollectionRecord[] {
     const db = getDatabase();
     const res = db.executeSync(
@@ -404,6 +576,7 @@ export interface PersistedPreferences {
   pdfScrollMode: PdfScrollMode;
   reflowFontSize: number;
   keepScreenAwake: boolean;
+  lowMemoryMode: boolean;
 }
 
 export function loadPersistedPreferences(): PersistedPreferences {
@@ -413,6 +586,7 @@ export function loadPersistedPreferences(): PersistedPreferences {
   const pdfScrollMode = (dbRepo.getPreference('pdfScrollMode') ?? 'vertical') as PdfScrollMode;
   const reflowFontSize = Number(dbRepo.getPreference('reflowFontSize') ?? 16) || 16;
   const keepScreenAwake = dbRepo.getPreference('keepScreenAwake') === '1';
+  const lowMemoryMode = dbRepo.getPreference('lowMemoryMode') === '1';
 
   return {
     themePreference: theme,
@@ -421,5 +595,6 @@ export function loadPersistedPreferences(): PersistedPreferences {
     pdfScrollMode,
     reflowFontSize,
     keepScreenAwake,
+    lowMemoryMode,
   };
 }

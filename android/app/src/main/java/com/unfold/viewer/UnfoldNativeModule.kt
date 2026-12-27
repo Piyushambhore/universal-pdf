@@ -398,6 +398,71 @@ class UnfoldNativeModule(private val reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun enhanceScannedImage(
+    sourcePath: String,
+    outPath: String,
+    mode: String,
+    promise: Promise
+  ) {
+    Thread {
+      var srcBmp: Bitmap? = null
+      var outBmp: Bitmap? = null
+      try {
+        srcBmp = BitmapFactory.decodeFile(sourcePath.removePrefix("file://"))
+        if (srcBmp == null) {
+          promise.reject("DECODE_ERROR", "Unable to decode scanned image")
+          return@Thread
+        }
+        val w = srcBmp.width
+        val h = srcBmp.height
+        val pixels = IntArray(w * h)
+        srcBmp.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        for (i in pixels.indices) {
+          val p = pixels[i]
+          val r = (p shr 16) and 0xFF
+          val g = (p shr 8) and 0xFF
+          val b = p and 0xFF
+          when (mode) {
+            "bw" -> {
+              val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+              val v = if (lum > 142) 255 else 24
+              pixels[i] = Color.rgb(v, v, v)
+            }
+            "shadow_remove", "whiteboard" -> {
+              val contrast = if (mode == "whiteboard") 1.45f else 1.28f
+              val nr = (((r - 128) * contrast) + 148).toInt().coerceIn(0, 255)
+              val ng = (((g - 128) * contrast) + 148).toInt().coerceIn(0, 255)
+              val nb = (((b - 128) * contrast) + 148).toInt().coerceIn(0, 255)
+              pixels[i] = Color.rgb(nr, ng, nb)
+            }
+            else -> {
+              // Auto document boost
+              val nr = (((r - 128) * 1.18f) + 136).toInt().coerceIn(0, 255)
+              val ng = (((g - 128) * 1.18f) + 136).toInt().coerceIn(0, 255)
+              val nb = (((b - 128) * 1.18f) + 136).toInt().coerceIn(0, 255)
+              pixels[i] = Color.rgb(nr, ng, nb)
+            }
+          }
+        }
+        outBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        outBmp.setPixels(pixels, 0, w, 0, 0, w, h)
+        val outFile = File(outPath.removePrefix("file://"))
+        outFile.parentFile?.mkdirs()
+        FileOutputStream(outFile).use { fos ->
+          outBmp.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+        }
+        promise.resolve(outFile.absolutePath)
+      } catch (e: Exception) {
+        promise.reject("ENHANCE_ERROR", e.message ?: "Scan enhancement failed")
+      } finally {
+        try { srcBmp?.recycle() } catch (_: Exception) {}
+        try { outBmp?.recycle() } catch (_: Exception) {}
+      }
+    }.start()
+  }
+
+  @ReactMethod
   fun recognizeTextFromImage(
     imagePath: String,
     language: String,

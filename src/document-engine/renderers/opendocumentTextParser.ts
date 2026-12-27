@@ -68,6 +68,8 @@ export function parseOdtBytes(bytes: Uint8Array): ParsedWordDocument {
 
   return {
     blocks,
+    headers: [],
+    footers: [],
     plainText,
     warnings: unzip.warnings,
     wordCount: plainText ? plainText.split(/\s+/).length : 0,

@@ -50,6 +50,8 @@ export function SettingsScreen(): React.JSX.Element {
   const setReadingTheme = useAppStore(s => s.setReadingTheme);
   const reflowFontSize = useAppStore(s => s.reflowFontSize);
   const setReflowFontSize = useAppStore(s => s.setReflowFontSize);
+  const lowMemoryMode = useAppStore(s => s.lowMemoryMode);
+  const setLowMemoryMode = useAppStore(s => s.setLowMemoryMode);
 
   const [storage, setStorage] = useState({
     documentsBytes: 0,
@@ -241,6 +243,25 @@ export function SettingsScreen(): React.JSX.Element {
                 </Pressable>
               </View>
             </View>
+
+            <View style={styles.switchRow}>
+              <View style={styles.flex1}>
+                <Text style={[styles.rowLabel, { color: theme.colors.text }]}>
+                  Low-RAM Adaptive Mode
+                </Text>
+                <Text
+                  style={[styles.rowSub, { color: theme.colors.textSecondary }]}
+                >
+                  Streams large PDFs page-by-page at lower RAM threshold (8 MB)
+                  for budget smartphones
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Low-RAM Adaptive Mode"
+                value={lowMemoryMode}
+                onValueChange={setLowMemoryMode}
+              />
+            </View>
           </View>
         </View>
 
@@ -381,7 +402,7 @@ export function SettingsScreen(): React.JSX.Element {
 
             <View style={styles.aboutBlock}>
               <Text style={[styles.rowLabel, { color: theme.colors.text }]}>
-                unfold v1.0.0
+                unfold v2.0.0
               </Text>
               <Text
                 style={[styles.rowSub, { color: theme.colors.textSecondary }]}

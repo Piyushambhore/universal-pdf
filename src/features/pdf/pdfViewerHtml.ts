@@ -11,7 +11,7 @@ import {Platform} from 'react-native';
  */
 export function buildPdfViewerHtml(options: {
   initialTheme: 'light' | 'dark' | 'sepia';
-  initialScrollMode: 'vertical' | 'horizontal';
+  initialScrollMode: 'vertical' | 'horizontal' | 'single';
   initialPage: number;
 }): string {
   const baseAssetPrefix =
@@ -73,6 +73,17 @@ export function buildPdfViewerHtml(options: {
     overflow-y: auto;
     scroll-snap-type: x mandatory;
     padding: 12px 16px;
+  }
+  body.mode-single #scroller {
+    justify-content: flex-start;
+    align-items: center;
+    padding: 12px 8px 80px 8px;
+  }
+  body.mode-single .page-slot {
+    display: none;
+  }
+  body.mode-single .page-slot.single-active {
+    display: block;
   }
   .page-slot {
     position: relative;
@@ -497,11 +508,21 @@ export function buildPdfViewerHtml(options: {
   function goToPage(pageNum) {
     var clamped = Math.max(1, Math.min(totalPages || 1, pageNum));
     currentPage = clamped;
+    if (scrollMode === 'single') {
+      for (var i = 0; i < pageSlots.length; i++) {
+        if (i === clamped - 1) pageSlots[i].classList.add('single-active');
+        else pageSlots[i].classList.remove('single-active');
+      }
+      scroller.scrollTop = 0;
+    }
     var slot = pageSlots[clamped - 1];
     if (slot) {
-      slot.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'center' });
+      if (scrollMode !== 'single') {
+        slot.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'center' });
+      }
       renderPage(clamped);
     }
+    post('pageChanged', { page: clamped, totalPages: totalPages });
   }
 
   function runSearch(query) {
@@ -562,17 +583,36 @@ export function buildPdfViewerHtml(options: {
       Promise.all([
         doc.getMetadata().catch(function() { return {}; }),
         doc.getOutline().catch(function() { return []; })
-      ]).then(function(res) {
+      ]).then(async function(res) {
         var meta = (res[0] && res[0].info) ? res[0].info : {};
         var outline = res[1] || [];
         var mappedOutline = [];
-        function mapItems(items, target) {
-          for (var i = 0; i < items.length; i++) {
+        async function resolvePageNumber(dest) {
+          try {
+            var resolved = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+            if (Array.isArray(resolved) && resolved[0]) {
+              var idx = await doc.getPageIndex(resolved[0]);
+              return idx + 1;
+            }
+          } catch (e) {}
+          return 1;
+        }
+        async function mapItems(items, depth) {
+          for (var i = 0; i < items.length && mappedOutline.length < 150; i++) {
             var it = items[i];
-            target.push({ id: 'ol_' + i + '_' + (it.title || ''), title: it.title || 'Section', page: 1 });
+            var pageNum = await resolvePageNumber(it.dest);
+            var prefix = depth > 0 ? '  '.repeat(Math.min(depth, 3)) + '↳ ' : '';
+            mappedOutline.push({
+              id: 'ol_' + mappedOutline.length + '_' + (it.title || ''),
+              title: prefix + (it.title || 'Section'),
+              page: pageNum
+            });
+            if (Array.isArray(it.items) && it.items.length > 0) {
+              await mapItems(it.items, depth + 1);
+            }
           }
         }
-        mapItems(outline, mappedOutline);
+        await mapItems(outline, 0);
         post('loaded', {
           pageCount: totalPages,
           metadata: {
@@ -607,8 +647,9 @@ export function buildPdfViewerHtml(options: {
         break;
       case 'setScrollMode':
         scrollMode = cmd.mode;
-        document.body.classList.remove('mode-vertical', 'mode-horizontal');
+        document.body.classList.remove('mode-vertical', 'mode-horizontal', 'mode-single');
         document.body.classList.add('mode-' + cmd.mode);
+        goToPage(currentPage);
         break;
       case 'rotate':
         rotationDeg = (rotationDeg + 90) % 360;

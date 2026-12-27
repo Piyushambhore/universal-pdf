@@ -74,6 +74,7 @@ export function PdfViewer({
   const pdfScrollMode = useAppStore(s => s.pdfScrollMode);
   const setPdfScrollMode = useAppStore(s => s.setPdfScrollMode);
   const updateReadingProgress = useAppStore(s => s.updateReadingProgress);
+  const lowMemoryMode = useAppStore(s => s.lowMemoryMode);
 
   const webViewRef = useRef<WebView>(null);
   const [webReady, setWebReady] = useState(false);
@@ -118,7 +119,10 @@ export function PdfViewer({
   const [annoBarOpen, setAnnoBarOpen] = useState(false);
 
   // Low-RAM Native Page mode for >40 MB unencrypted PDFs
-  const useNativePagedFallback = document.sizeBytes > MAX_WEBVIEW_PDF_BYTES;
+  const effectiveWebLimit = lowMemoryMode
+    ? 8 * 1024 * 1024
+    : MAX_WEBVIEW_PDF_BYTES;
+  const useNativePagedFallback = document.sizeBytes > effectiveWebLimit;
   const [nativePageImages, setNativePageImages] = useState<Record<number, string>>({});
 
   const html = useMemo(
@@ -799,17 +803,59 @@ export function PdfViewer({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Switch scroll direction, current ${pdfScrollMode}`}
+            accessibilityLabel={`Switch reading mode, current ${pdfScrollMode}`}
             onPress={() =>
               setPdfScrollMode(
-                pdfScrollMode === 'vertical' ? 'horizontal' : 'vertical',
+                pdfScrollMode === 'vertical'
+                  ? 'horizontal'
+                  : pdfScrollMode === 'horizontal'
+                    ? 'single'
+                    : 'vertical',
               )
             }
             style={styles.modePill}>
             <Text style={[styles.modeText, {color: theme.colors.text}]}>
-              {pdfScrollMode === 'vertical' ? 'VERT' : 'HORIZ'}
+              {pdfScrollMode === 'vertical'
+                ? 'VERT'
+                : pdfScrollMode === 'horizontal'
+                  ? 'HORIZ'
+                  : 'SINGLE'}
             </Text>
           </Pressable>
+          {pdfScrollMode === 'single' ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous page"
+                disabled={currentPage <= 1}
+                onPress={() => handleGoToPage(currentPage - 1)}
+                style={styles.iconBtn}>
+                <ChevronLeft
+                  size={18}
+                  color={
+                    currentPage <= 1
+                      ? theme.colors.textSecondary
+                      : theme.colors.text
+                  }
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next page"
+                disabled={totalPages > 0 && currentPage >= totalPages}
+                onPress={() => handleGoToPage(currentPage + 1)}
+                style={styles.iconBtn}>
+                <ChevronRight
+                  size={18}
+                  color={
+                    totalPages > 0 && currentPage >= totalPages
+                      ? theme.colors.textSecondary
+                      : theme.colors.text
+                  }
+                />
+              </Pressable>
+            </>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Rotate page 90 degrees"
@@ -1058,8 +1104,11 @@ export function PdfViewer({
                       ]}>
                       <Text
                         numberOfLines={1}
-                        style={{color: theme.colors.text, flex: 1}}>
+                        style={[styles.outlineTitleText, {color: theme.colors.text}]}>
                         {item.title}
+                      </Text>
+                      <Text style={{color: theme.colors.accentText}}>
+                        p. {item.page}
                       </Text>
                     </Pressable>
                   ))
@@ -1303,6 +1352,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: SPACING.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  outlineTitleText: {
+    flex: 1,
+    paddingRight: SPACING.sm,
   },
   nativePageCard: {
     height: 540,

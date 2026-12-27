@@ -25,11 +25,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Ensure Android SDK 36 & NDK 28
+      - name: Ensure Android SDK 36, CMake & NDK 28
         run: |
           SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDK_MANAGER" --licenses > /dev/null || true
-          "$SDK_MANAGER" "platforms;android-36" "build-tools;36.1.0" "ndk;28.2.13676358"
+          "$SDK_MANAGER" "platforms;android-36" "build-tools;36.1.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies & verify
         run: |
@@ -40,9 +40,11 @@ jobs:
 
       - name: Build Android Release APKs
         working-directory: android
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
       - name: Upload APKs to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')

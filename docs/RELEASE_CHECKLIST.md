@@ -1,7 +1,7 @@
 # Release & Distribution Checklist
 
 ## Android (Google Play Store & Direct APK)
-- [x] `applicationId`: `com.unfold.viewer`, `minSdkVersion = 24`, `targetSdkVersion = 35`
+- [x] `applicationId`: `com.unfold.viewer`, `versionCode 2`, `versionName "2.0.0"`, `minSdkVersion = 24`, `targetSdkVersion = 35`
 - [x] Release `INTERNET` permission stripped via `tools:node="remove"`
 - [x] `allowBackup="false"`, `usesCleartextTraffic="false"`, `network_security_config.xml`
 - [x] ProGuard/R8 minification (`enableProguardInReleaseBuilds = true`) & resource shrinking enabled

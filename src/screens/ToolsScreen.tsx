@@ -8,12 +8,17 @@ import {
   Camera,
   ChevronRight,
   Combine,
+  Crop,
+  Eraser,
+  FileCheck2,
   FileImage,
   FileLock2,
   FileOutput,
   FileText,
+  Hash,
   Layers,
   Minimize2,
+  PenLine,
   ScanText,
   Scissors,
   Stamp,
@@ -21,15 +26,13 @@ import {
 } from 'lucide-react-native';
 import {RADIUS, SPACING, TOUCH_TARGET, TYPOGRAPHY} from '../design-system/tokens';
 import {useAppTheme} from '../hooks/useAppTheme';
-import type {RootStackParamList} from '../navigation/types';
+import type {RootStackParamList, ToolRunnerId} from '../navigation/types';
 import {ScreenHeader} from '../components/ScreenHeader';
-
-type ToolId = RootStackParamList['ToolRunner']['toolId'];
 
 interface ToolGroup {
   title: string;
   items: Array<{
-    id: ToolId;
+    id: ToolRunnerId;
     title: string;
     subtitle: string;
     Icon: React.ComponentType<{size: number; color: string}>;
@@ -38,12 +41,12 @@ interface ToolGroup {
 
 const TOOL_GROUPS: ToolGroup[] = [
   {
-    title: 'PDF ORGANISE & EDIT',
+    title: 'ORGANIZE',
     items: [
       {
         id: 'pdf_merge',
         title: 'Merge PDFs',
-        subtitle: 'Combine multiple PDFs into a new file',
+        subtitle: 'Combine multiple PDFs into a new file with progress & cancel',
         Icon: Combine,
       },
       {
@@ -54,8 +57,8 @@ const TOOL_GROUPS: ToolGroup[] = [
       },
       {
         id: 'pdf_pages',
-        title: 'Reorder, Rotate & Remove',
-        subtitle: 'Reorder pages, rotate 90°/180°, or delete pages',
+        title: 'Reorder, Rotate & Delete Pages',
+        subtitle: 'Reorder pages, rotate 90°/180°/270°, or remove pages',
         Icon: Layers,
       },
       {
@@ -65,33 +68,75 @@ const TOOL_GROUPS: ToolGroup[] = [
         Icon: Minimize2,
       },
       {
+        id: 'pdf_repair',
+        title: 'Repair Damaged PDF',
+        subtitle: 'Recover readable pages and rebuild broken cross-references',
+        Icon: FileCheck2,
+      },
+    ],
+  },
+  {
+    title: 'EDIT & SIGN',
+    items: [
+      {
+        id: 'pdf_sign',
+        title: 'Electronic Signature',
+        subtitle: 'Draw or reuse saved signatures onto any PDF page',
+        Icon: PenLine,
+      },
+      {
+        id: 'pdf_overlay',
+        title: 'Insert Text Overlay',
+        subtitle: 'Place custom typed text onto any position of a PDF page',
+        Icon: FileText,
+      },
+      {
+        id: 'pdf_forms',
+        title: 'Fill PDF Forms',
+        subtitle: 'Detect and populate interactive AcroForm fields offline',
+        Icon: FileText,
+      },
+      {
+        id: 'pdf_flatten',
+        title: 'Flatten Annotations & Forms',
+        subtitle: 'Lock form fields and annotations into static page content',
+        Icon: Layers,
+      },
+      {
+        id: 'pdf_remove_annots',
+        title: 'Remove PDF Annotations',
+        subtitle: 'Strip comments and markup annotations into a clean copy',
+        Icon: Eraser,
+      },
+      {
         id: 'pdf_watermark',
-        title: 'Watermark PDF',
+        title: 'Add Watermark',
         subtitle: 'Stamp a diagonal text watermark onto all pages',
         Icon: Stamp,
       },
-    ],
-  },
-  {
-    title: 'PDF SECURITY',
-    items: [
       {
-        id: 'pdf_protect',
-        title: 'Protect PDF with Password',
-        subtitle: 'Encrypt a PDF with AES-256 user password',
-        Icon: FileLock2,
+        id: 'pdf_page_numbers',
+        title: 'Add Page Numbers',
+        subtitle: 'Stamp "1 / N" page numbering at the bottom of each page',
+        Icon: Hash,
       },
       {
-        id: 'pdf_unlock',
-        title: 'Remove PDF Password',
-        subtitle: 'Save an unlocked copy when you provide the password',
-        Icon: Unlock,
+        id: 'pdf_crop',
+        title: 'Crop PDF Pages',
+        subtitle: 'Trim page margins cleanly across selected or all pages',
+        Icon: Crop,
       },
     ],
   },
   {
-    title: 'CONVERT & EXTRACT',
+    title: 'CONVERT',
     items: [
+      {
+        id: 'office_to_pdf',
+        title: 'Word, Excel & PowerPoint to PDF',
+        subtitle: 'Convert DOCX, ODT, RTF, XLSX, CSV, PPTX, ODP to PDF offline',
+        Icon: FileText,
+      },
       {
         id: 'image_to_pdf',
         title: 'Images to PDF',
@@ -101,43 +146,49 @@ const TOOL_GROUPS: ToolGroup[] = [
       {
         id: 'pdf_to_images',
         title: 'PDF to Images',
-        subtitle: 'Render PDF pages as PNG images offline',
+        subtitle: 'Render PDF pages as high-resolution PNG images offline',
         Icon: FileOutput,
       },
       {
         id: 'text_to_pdf',
         title: 'Text to PDF',
-        subtitle: 'Create a formatted PDF from any text or note',
+        subtitle: 'Create a formatted PDF from typed notes or text files',
         Icon: FileText,
       },
       {
         id: 'convert_document',
-        title: 'Convert Format',
+        title: 'Universal Format Converter',
         subtitle: 'Convert between XLSX/ODS/CSV/TSV/JSON/YAML/MD/HTML/TXT/PDF',
         Icon: ArrowLeftRight,
+      },
+      {
+        id: 'batch_convert',
+        title: 'Batch Export & Compress',
+        subtitle: 'Batch compress PDFs or batch convert multiple files to TXT/PDF',
+        Icon: Layers,
+      },
+    ],
+  },
+  {
+    title: 'SCAN & EXTRACT',
+    items: [
+      {
+        id: 'image_crop_scan',
+        title: 'Camera Document Scanner',
+        subtitle: 'Capture a document photo and apply 4-corner perspective crop',
+        Icon: Camera,
+      },
+      {
+        id: 'ocr_recognize',
+        title: 'Offline OCR Text Recognition',
+        subtitle: 'Recognize English, Hindi, or Marathi text from images or PDFs',
+        Icon: ScanText,
       },
       {
         id: 'extract_text',
         title: 'Extract Text',
         subtitle: 'Extract readable text from Word, Excel, Slides, EPUB, or XML',
         Icon: FileText,
-      },
-    ],
-  },
-  {
-    title: 'SCAN, OCR & ARCHIVES',
-    items: [
-      {
-        id: 'image_crop_scan',
-        title: 'Scan & Perspective Crop',
-        subtitle: 'Capture or load a document photo and correct perspective',
-        Icon: Camera,
-      },
-      {
-        id: 'ocr_recognize',
-        title: 'Offline OCR Text Recognition',
-        subtitle: 'Extract English, Hindi, or Marathi text from images or scanned PDFs',
-        Icon: ScanText,
       },
       {
         id: 'archive_extract',
@@ -153,6 +204,29 @@ const TOOL_GROUPS: ToolGroup[] = [
       },
     ],
   },
+  {
+    title: 'SECURE',
+    items: [
+      {
+        id: 'pdf_redact',
+        title: 'Permanent PDF Redaction',
+        subtitle: 'Flatten & blackout sensitive regions so text cannot be copied',
+        Icon: Eraser,
+      },
+      {
+        id: 'pdf_protect',
+        title: 'Password-Protect PDF',
+        subtitle: 'Encrypt a PDF with AES-256 user & owner passwords',
+        Icon: FileLock2,
+      },
+      {
+        id: 'pdf_unlock',
+        title: 'Remove PDF Password',
+        subtitle: 'Save an unlocked copy when you provide the current password',
+        Icon: Unlock,
+      },
+    ],
+  },
 ];
 
 export function ToolsScreen(): React.JSX.Element {
@@ -164,7 +238,7 @@ export function ToolsScreen(): React.JSX.Element {
     <View style={[styles.root, {backgroundColor: theme.colors.background}]}>
       <ScreenHeader
         title="Tools"
-        subtitle="Offline document utilities · Originals are preserved"
+        subtitle="Free offline document utilities · Originals are preserved"
       />
       <ScrollView contentContainerStyle={styles.scroll}>
         {TOOL_GROUPS.map(group => (
